@@ -71,6 +71,305 @@
       <div class="outer">
         <section id="main">
   
+    <article id="post-第四次作业：Curl的使用" class="h-entry article article-type-post" itemprop="blogPost" itemscope itemtype="https://schema.org/BlogPosting">
+  <div class="article-meta">
+    <a href="/2026/11/09/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9ACurl%E7%9A%84%E4%BD%BF%E7%94%A8/" class="article-date">
+  <time class="dt-published" datetime="2026-11-09T11:51:20.000Z" itemprop="datePublished">2026-11-09</time>
+</a>
+    
+  </div>
+  <div class="article-inner">
+    
+    
+      <header class="article-header">
+        
+  
+    <h1 itemprop="name">
+      <a class="p-name article-title" href="/2026/11/09/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9ACurl%E7%9A%84%E4%BD%BF%E7%94%A8/">第四次作业：Curl的使用</a>
+    </h1>
+  
+
+      </header>
+    
+    <div class="e-content article-entry" itemprop="articleBody">
+      
+        <p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/%E4%BD%9C%E4%B8%9A%E8%A6%81%E6%B1%82.jpg" alt="第四次作业要求"></p>
+<p>本次作业围绕命令行工具 curl 展开。curl（Client URL）用于在客户端与服务器之间传输数据，支持 HTTP、HTTPS、FTP、SFTP 等二十多种协议，是 API 调试、网络问题排查和自动化脚本编写的核心工具。作业要求是”任意使用 curl，截图记录发布 blog”，所以我把它做成一次完整的实验记录：从认识版本和协议开始，依次完成基础请求、请求定制、响应调试、文件下载、HTTPS 与认证，最后记录实际操作中踩到的坑。</p>
+<p>文中所有请求都发向 <code>httpbin.org</code> 这个公开的 HTTP 测试服务，或公开可查的 API，不针对任何未授权目标，也不利用返回结果做任何越界操作。</p>
+<h2 id="一、认识-curl"><a href="#一、认识-curl" class="headerlink" title="一、认识 curl"></a>一、认识 curl</h2><h3 id="1-版本与协议支持"><a href="#1-版本与协议支持" class="headerlink" title="1. 版本与协议支持"></a>1. 版本与协议支持</h3><p>先看本机环境：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl --version</span><br></pre></td></tr></table></figure>
+
+<p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/curl-version.jpg" alt="curl 版本与协议支持"></p>
+<p>输出里有两行值得注意：</p>
+<ul>
+<li><strong>第一行</strong>给出 curl 版本、编译平台和底层依赖。本机是 <code>curl 8.23.0 (x86_64-w64-mingw32)</code>，TLS 后端是 <strong>Schannel</strong>（Windows 自带），后面还会用到这个信息。输出最上方的 <code>WARNING: this libcurl is Debug-enabled</code> 说明这是一个调试构建，只适合开发测试，生产环境应换用正式发行版。</li>
+<li><strong><code>Protocols:</code> 一行</strong>列出了编译时启用的全部协议：<code>http</code>、<code>https</code>、<code>ftp</code>、<code>ftps</code>、<code>scp</code>、<code>sftp</code>、<code>smtp</code>、<code>smtps</code>、<code>imap</code>、<code>pop3</code>、<code>ldap</code>、<code>mqtt</code>、<code>telnet</code>、<code>tftp</code>、<code>ws</code>、<code>wss</code> 等。题干说的”支持 20 多种协议”就来自这里。本次实操集中在 HTTP&#x2F;HTTPS，FTP&#x2F;SFTP 等协议只从列表确认支持，不做实际连接。</li>
+</ul>
+<p><code>curl --help</code> 会按类别列出所有参数，<code>curl --help all</code> 则输出完整清单（数百个参数）。实际使用中真正高频的只有下面这些。</p>
+<h3 id="2-常用参数速查"><a href="#2-常用参数速查" class="headerlink" title="2. 常用参数速查"></a>2. 常用参数速查</h3><table>
+<thead>
+<tr>
+<th>用途</th>
+<th>参数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>请求方法</td>
+<td><code>-X POST</code></td>
+<td>指定 HTTP 方法</td>
+</tr>
+<tr>
+<td>发送数据</td>
+<td><code>-d &quot;a=1&quot;</code></td>
+<td>POST 表单&#x2F;JSON 数据，可重复</td>
+</tr>
+<tr>
+<td>URL 编码</td>
+<td><code>--data-urlencode</code></td>
+<td>自动对数据做 URL 编码</td>
+</tr>
+<tr>
+<td>拼到查询串</td>
+<td><code>-G</code></td>
+<td>把 <code>-d</code> 的数据拼到 URL 后面</td>
+</tr>
+<tr>
+<td>请求头</td>
+<td><code>-H &quot;Key: Value&quot;</code></td>
+<td>自定义请求头</td>
+</tr>
+<tr>
+<td>用户代理</td>
+<td><code>-A &quot;UA&quot;</code></td>
+<td>等价于 <code>-H &quot;User-Agent: UA&quot;</code></td>
+</tr>
+<tr>
+<td>表单上传</td>
+<td><code>-F &quot;file=@a.txt&quot;</code></td>
+<td>multipart&#x2F;form-data</td>
+</tr>
+<tr>
+<td>Cookie</td>
+<td><code>-b</code> &#x2F; <code>-c</code></td>
+<td>发送 &#x2F; 保存 Cookie</td>
+</tr>
+<tr>
+<td>只看响应头</td>
+<td><code>-I</code></td>
+<td>发送 HEAD 请求</td>
+</tr>
+<tr>
+<td>跟随重定向</td>
+<td><code>-L</code></td>
+<td>跟随 3xx</td>
+</tr>
+<tr>
+<td>输出控制</td>
+<td><code>-o</code> &#x2F; <code>-O</code></td>
+<td>指定文件名 &#x2F; 用远端文件名</td>
+</tr>
+<tr>
+<td>静默</td>
+<td><code>-s</code> &#x2F; <code>-S</code></td>
+<td>不显示进度 &#x2F; 出错时显示错误</td>
+</tr>
+<tr>
+<td>断点续传</td>
+<td><code>-C -</code></td>
+<td>从已下载位置继续</td>
+</tr>
+<tr>
+<td>格式化输出</td>
+<td><code>-w</code></td>
+<td>按变量输出状态码、耗时等</td>
+</tr>
+<tr>
+<td>详细过程</td>
+<td><code>-v</code></td>
+<td>打印完整请求&#x2F;响应过程</td>
+</tr>
+<tr>
+<td>认证</td>
+<td><code>-u user:pass</code></td>
+<td>Basic 认证</td>
+</tr>
+<tr>
+<td>证书</td>
+<td><code>-k</code></td>
+<td>跳过证书校验（仅测试环境）</td>
+</tr>
+</tbody></table>
+<h2 id="二、基础请求：拆开一次-HTTP-往返"><a href="#二、基础请求：拆开一次-HTTP-往返" class="headerlink" title="二、基础请求：拆开一次 HTTP 往返"></a>二、基础请求：拆开一次 HTTP 往返</h2><h3 id="1-最简单的-GET"><a href="#1-最简单的-GET" class="headerlink" title="1. 最简单的 GET"></a>1. 最简单的 GET</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl https://httpbin.org/get</span><br></pre></td></tr></table></figure>
+
+<p>curl 默认使用 GET 方法，把响应体直接打印到终端。httpbin 的 <code>/get</code> 会把收到的请求原样回显：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;args&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span><span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;headers&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;Accept&quot;</span><span class="punctuation">:</span> <span class="string">&quot;*/*&quot;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;Host&quot;</span><span class="punctuation">:</span> <span class="string">&quot;httpbin.org&quot;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;User-Agent&quot;</span><span class="punctuation">:</span> <span class="string">&quot;curl/8.23.0&quot;</span></span><br><span class="line">  <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;method&quot;</span><span class="punctuation">:</span> <span class="string">&quot;GET&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;url&quot;</span><span class="punctuation">:</span> <span class="string">&quot;https://httpbin.org/get&quot;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p>从回显里能读到三件事：curl 默认带 <code>Accept: */*</code> 和 <code>User-Agent: curl/8.23.0</code>；请求方法确实是 GET；<code>args</code> 为空说明这次没带参数。</p>
+<h3 id="2-i-和-I：把响应头也显示出来"><a href="#2-i-和-I：把响应头也显示出来" class="headerlink" title="2. -i 和 -I：把响应头也显示出来"></a>2. <code>-i</code> 和 <code>-I</code>：把响应头也显示出来</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">curl -s -i <span class="string">&quot;https://httpbin.org/get?name=curl&amp;from=blog&quot;</span></span><br><span class="line">curl -s -I https://httpbin.org/get</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>-i</code>（<code>--include</code>）在响应体前面附上<strong>状态行和响应头</strong>，能看到 <code>HTTP/1.1 200 OK</code>、<code>content-type: application/json</code>、<code>date</code> 等。</li>
+<li><code>-I</code>（<code>--head</code>）只显示响应头，因为 curl 实际发送的是 <strong>HEAD 请求</strong>，服务器只返回头、不返回 body，速度快，适合快速探测一个地址是否存活、用了什么服务器、是否跳转。</li>
+</ul>
+<p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/curl-get.jpg" alt="基础 GET 请求与响应头"></p>
+<h3 id="3-v：看清整个握手过程"><a href="#3-v：看清整个握手过程" class="headerlink" title="3. -v：看清整个握手过程"></a>3. <code>-v</code>：看清整个握手过程</h3><p><code>-v</code>（<code>--verbose</code>）会同时打印 DNS 解析、TCP 连接、TLS 握手、发送的请求行和请求头（<code>&gt;</code> 开头）、收到的响应行和响应头（<code>&lt;</code> 开头）。排查”请求到底发出去没有””服务器回了什么”时，这是最直接的手段。<code>-v</code> 输出到标准错误，所以经常配合 <code>-o /dev/null</code> 只看过程：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -sv https://httpbin.org/get -o /dev/null</span><br></pre></td></tr></table></figure>
+
+<h2 id="三、定制请求：控制请求的每个部分"><a href="#三、定制请求：控制请求的每个部分" class="headerlink" title="三、定制请求：控制请求的每个部分"></a>三、定制请求：控制请求的每个部分</h2><h3 id="1-URL-参数与中文编码"><a href="#1-URL-参数与中文编码" class="headerlink" title="1. URL 参数与中文编码"></a>1. URL 参数与中文编码</h3><p>查询串可以直接拼在 URL 里，但参数一多、或者含空格和中文，手写编码很容易出错。此时用 <code>-G</code> 让 curl 把 <code>--data-urlencode</code> 的数据拼到 URL 上：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">curl -s -G \</span><br><span class="line">  --data-urlencode <span class="string">&quot;name@name.txt&quot;</span> \</span><br><span class="line">  --data-urlencode <span class="string">&quot;msg=hello world&quot;</span> \</span><br><span class="line">  https://httpbin.org/get</span><br></pre></td></tr></table></figure>
+
+<p><code>--data-urlencode &quot;name@name.txt&quot;</code> 表示从文件读取 <code>name.txt</code> 的内容并做 URL 编码。这里之所以用文件，是因为 Windows 下直接写中文参数会遇到编码问题（详见第八节踩坑记录）。返回结果中 <code>args.name</code> 正确显示为”张三”，<code>args.msg</code> 为 <code>hello world</code>，URL 里的空格变成了 <code>+</code>。</p>
+<h3 id="2-POST-JSON"><a href="#2-POST-JSON" class="headerlink" title="2. POST JSON"></a>2. POST JSON</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">curl -s -X POST \</span><br><span class="line">  -H <span class="string">&quot;Content-Type: application/json&quot;</span> \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;name&quot;:&quot;curl&quot;,&quot;version&quot;:&quot;8.23.0&quot;&#125;&#x27;</span> \</span><br><span class="line">  https://httpbin.org/post</span><br></pre></td></tr></table></figure>
+
+<p><code>-X POST</code> 指定方法，<code>-H</code> 声明内容类型为 JSON，<code>-d</code> 传入 JSON 字符串。httpbin 会把收到的内容放进 <code>data</code> 和 <code>json</code> 两个字段回显。因为返回是压缩成一行的 JSON，可以用 Python 自带的工具格式化查看（本机没装 jq）：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">curl -s -X POST -H <span class="string">&quot;Content-Type: application/json&quot;</span> \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;name&quot;:&quot;curl&quot;,&quot;version&quot;:&quot;8.23.0&quot;&#125;&#x27;</span> \</span><br><span class="line">  https://httpbin.org/post | python -m json.tool</span><br></pre></td></tr></table></figure>
+
+<p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/curl-post.jpg" alt="URL 参数与 POST JSON"></p>
+<p>除了 POST，<code>-X</code> 还支持 PUT、PATCH、DELETE、OPTIONS 等。RESTful API 调试时，通常就是”改方法 + 改 body + 改路径”三件事。</p>
+<h3 id="3-自定义请求头与-User-Agent"><a href="#3-自定义请求头与-User-Agent" class="headerlink" title="3. 自定义请求头与 User-Agent"></a>3. 自定义请求头与 User-Agent</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">curl -s -A <span class="string">&quot;MyCurlTest/1.0&quot;</span> \</span><br><span class="line">  -H <span class="string">&quot;X-Demo: curl-homework&quot;</span> \</span><br><span class="line">  https://httpbin.org/headers</span><br></pre></td></tr></table></figure>
+
+<p>回显中的 <code>User-Agent</code> 变成了 <code>MyCurlTest/1.0</code>，并多出了自定义头 <code>X-Demo</code>。<code>-A</code> 只是 <code>-H &quot;User-Agent: ...&quot;</code> 的简写；需要多个头时重复写 <code>-H</code> 即可。调试 API 时常用它来切换 <code>Accept</code>、加 <code>Authorization</code>、加灰度标记等。</p>
+<h3 id="4-Cookie-的保存与发送"><a href="#4-Cookie-的保存与发送" class="headerlink" title="4. Cookie 的保存与发送"></a>4. Cookie 的保存与发送</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 第一步：访问设置 Cookie 的接口，用 -c 把 Cookie 写入文件</span></span><br><span class="line">curl -s -c cookies.txt <span class="string">&quot;https://httpbin.org/cookies/set?session=abc123&amp;theme=dark&quot;</span> -o /dev/null -w <span class="string">&quot;%&#123;http_code&#125;\n&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 第二步：用 -b 读取文件里的 Cookie 并发给服务器</span></span><br><span class="line">curl -s -b cookies.txt https://httpbin.org/cookies</span><br></pre></td></tr></table></figure>
+
+<p>第一步返回 <code>302</code>，说明服务器是通过跳转响应里的 <code>Set-Cookie</code> 头下发 Cookie 的；<code>-c cookies.txt</code> 会把这些 Cookie 以 Netscape 格式存盘。第二步 <code>-b cookies.txt</code> 读取该文件，httpbin 回显：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;cookies&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;session&quot;</span><span class="punctuation">:</span> <span class="string">&quot;abc123&quot;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;theme&quot;</span><span class="punctuation">:</span> <span class="string">&quot;dark&quot;</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p><code>-b</code> 也可以直接写 <code>-b &quot;session=abc123&quot;</code>，适合临时携带单个 Cookie。做登录态接口调试时，<code>-c</code> 存、<code>-b</code> 取是最常用的组合。</p>
+<p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/curl-headers.jpg" alt="自定义请求头与 Cookie"></p>
+<h3 id="5-表单与文件上传"><a href="#5-表单与文件上传" class="headerlink" title="5. 表单与文件上传"></a>5. 表单与文件上传</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -s -F <span class="string">&quot;file=@upload.txt&quot;</span> -F <span class="string">&quot;note=hello&quot;</span> https://httpbin.org/post</span><br></pre></td></tr></table></figure>
+
+<p><code>-F</code> 会以 <code>multipart/form-data</code> 方式提交，<code>@</code> 表示读取本地文件作为上传内容。响应头里的 <code>Content-Type</code> 会自动生成 boundary，响应体的 <code>files.file</code> 显示文件内容，<code>form.note</code> 显示普通字段。与 <code>-d</code> 的区别是：<code>-d</code> 提交的是 URL 编码或 JSON 文本，<code>-F</code> 提交的是带文件的多部分表单。</p>
+<p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/curl-upload.jpg" alt="表单文件上传"></p>
+<h2 id="四、响应控制与排错"><a href="#四、响应控制与排错" class="headerlink" title="四、响应控制与排错"></a>四、响应控制与排错</h2><h3 id="1-用-w-提取状态码和耗时"><a href="#1-用-w-提取状态码和耗时" class="headerlink" title="1. 用 -w 提取状态码和耗时"></a>1. 用 <code>-w</code> 提取状态码和耗时</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -s -o /dev/null -w <span class="string">&quot;code=%&#123;http_code&#125; time=%&#123;time_total&#125;s\n&quot;</span> https://httpbin.org/status/404</span><br></pre></td></tr></table></figure>
+
+<p><code>-o /dev/null</code> 丢弃响应体，<code>-w</code> 按自定义格式输出变量。常用的有：</p>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>%{http_code}</code></td>
+<td>HTTP 状态码</td>
+</tr>
+<tr>
+<td><code>%{time_total}</code></td>
+<td>总耗时（秒）</td>
+</tr>
+<tr>
+<td><code>%{time_connect}</code></td>
+<td>TCP 连接耗时</td>
+</tr>
+<tr>
+<td><code>%{time_starttransfer}</code></td>
+<td>首字节时间（TTFB）</td>
+</tr>
+<tr>
+<td><code>%{size_download}</code></td>
+<td>下载字节数</td>
+</tr>
+<tr>
+<td><code>%{speed_download}</code></td>
+<td>平均下载速度（字节&#x2F;秒）</td>
+</tr>
+<tr>
+<td><code>%{redirect_url}</code></td>
+<td>重定向目标</td>
+</tr>
+<tr>
+<td><code>%{num_redirects}</code></td>
+<td>重定向次数</td>
+</tr>
+<tr>
+<td><code>%{remote_ip}</code></td>
+<td>实际连接的 IP</td>
+</tr>
+</tbody></table>
+<p>这种写法在脚本里特别有用：只关心”是否成功、多快”，不关心响应内容。</p>
+<h3 id="2-L：跟随重定向"><a href="#2-L：跟随重定向" class="headerlink" title="2. -L：跟随重定向"></a>2. <code>-L</code>：跟随重定向</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 不跟随：拿到 302 和跳转地址</span></span><br><span class="line">curl -s -o /dev/null -w <span class="string">&quot;code=%&#123;http_code&#125; redirect=%&#123;redirect_url&#125;\n&quot;</span> https://httpbin.org/redirect/2</span><br><span class="line"></span><br><span class="line"><span class="comment"># 跟随：最终拿到 200</span></span><br><span class="line">curl -sL -o /dev/null -w <span class="string">&quot;code=%&#123;http_code&#125; hops=%&#123;num_redirects&#125;\n&quot;</span> https://httpbin.org/redirect/2</span><br></pre></td></tr></table></figure>
+
+<p>curl 默认<strong>不跟随</strong> 3xx。第一条命令得到 <code>302</code>，<code>redirect_url</code> 指向下一跳；加上 <code>-L</code> 后，curl 会依次跟随两跳，最终状态码 <code>200</code>，<code>num_redirects=2</code>。调试短链接、登录跳转、CDN 调度时，<code>-L</code> 和 <code>-w</code> 经常一起用。</p>
+<h3 id="3-超时控制"><a href="#3-超时控制" class="headerlink" title="3. 超时控制"></a>3. 超时控制</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -s --connect-timeout 2 -o /dev/null https://10.255.255.1 ; <span class="built_in">echo</span> <span class="string">&quot;exit=$?&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p><code>--connect-timeout 2</code> 限制连接建立最多 2 秒。<code>10.255.255.1</code> 是不可达地址，命令会以退出码 <code>28</code>（操作超时）结束。脚本里应同时设置 <code>--connect-timeout</code> 和 <code>--max-time</code>（整个请求的总时限），避免某个慢接口把整个任务卡死。</p>
+<p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/curl-debug.jpg" alt="状态码、重定向与超时"></p>
+<h2 id="五、下载文件"><a href="#五、下载文件" class="headerlink" title="五、下载文件"></a>五、下载文件</h2><h3 id="1-o-与-O"><a href="#1-o-与-O" class="headerlink" title="1. -o 与 -O"></a>1. <code>-o</code> 与 <code>-O</code></h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># -o：自己指定保存的文件名</span></span><br><span class="line">curl -s -o img.png -w <span class="string">&quot;code=%&#123;http_code&#125; size=%&#123;size_download&#125;\n&quot;</span> https://httpbin.org/image/png</span><br><span class="line"></span><br><span class="line"><span class="comment"># -O：用 URL 最后一段作为文件名</span></span><br><span class="line">curl -s -O -w <span class="string">&quot;saved=%&#123;filename_effective&#125;\n&quot;</span> https://httpbin.org/image/jpeg</span><br></pre></td></tr></table></figure>
+
+<p><code>-o</code> 适合自定义命名，<code>-O</code> 省事但文件名完全由 URL 决定（本例保存为 <code>jpeg</code>）。两者都不加时，二进制内容会直接打到终端，可能把终端刷乱。</p>
+<h3 id="2-断点续传"><a href="#2-断点续传" class="headerlink" title="2. 断点续传"></a>2. 断点续传</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 先只下载前 500 字节</span></span><br><span class="line">curl -s -r 0-499 -o part.bin -w <span class="string">&quot;code=%&#123;http_code&#125; size=%&#123;size_download&#125;\n&quot;</span> https://httpbin.org/range/1024</span><br><span class="line"></span><br><span class="line"><span class="comment"># 再用 -C - 从断点继续</span></span><br><span class="line">curl -s -C - -o part.bin -w <span class="string">&quot;code=%&#123;http_code&#125; size=%&#123;size_download&#125;\n&quot;</span> https://httpbin.org/range/1024</span><br></pre></td></tr></table></figure>
+
+<p>第一条用 <code>-r 0-499</code> 只取 500 字节，服务器返回 <code>206 Partial Content</code>；第二条 <code>-C -</code> 让 curl 读取 <code>part.bin</code> 已有大小，自动从第 501 字节继续，这次只传输剩余的 524 字节，最终文件正好 1024 字节。断点续传依赖服务器支持 Range 请求，不支持时会退化为重新下载。</p>
+<h3 id="3-限速"><a href="#3-限速" class="headerlink" title="3. 限速"></a>3. 限速</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl --limit-rate 50k -o /dev/null https://httpbin.org/bytes/100000</span><br></pre></td></tr></table></figure>
+
+<p><code>--limit-rate</code> 限制平均传输速度，单位可以是 <code>k</code>、<code>m</code>。在共享带宽或避免把线上服务器打满时很有用。本次没有单独截图，原理与 <code>-o</code> 相同。</p>
+<p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/curl-download.jpg" alt="文件下载与断点续传"></p>
+<h2 id="六、HTTPS-与证书"><a href="#六、HTTPS-与证书" class="headerlink" title="六、HTTPS 与证书"></a>六、HTTPS 与证书</h2><h3 id="1-查看-TLS-握手"><a href="#1-查看-TLS-握手" class="headerlink" title="1. 查看 TLS 握手"></a>1. 查看 TLS 握手</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -sv https://httpbin.org/get -o /dev/null</span><br></pre></td></tr></table></figure>
+
+<p><code>-v</code> 的输出里能看到 DNS 解析出的 IPv4&#x2F;IPv6 地址、尝试连接的端口、ALPN 协商结果（<code>curl offers http/1.1</code> &#x2F; <code>server accepted http/1.1</code>），以及请求和响应的完整头部。需要注意，本机 curl 使用的是 <strong>Schannel</strong> 后端，它的 <code>-v</code> 输出不会像 OpenSSL 版本那样打印证书的 subject、issuer 和有效期，想看证书详情要用浏览器或 <code>openssl s_client</code>。</p>
+<h3 id="2-强制-TLS-版本"><a href="#2-强制-TLS-版本" class="headerlink" title="2. 强制 TLS 版本"></a>2. 强制 TLS 版本</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 指定最低 TLS 1.2：成功</span></span><br><span class="line">curl -s --tlsv1.2 -o /dev/null -w <span class="string">&quot;tls1.2 code=%&#123;http_code&#125;\n&quot;</span> https://httpbin.org/get</span><br><span class="line"></span><br><span class="line"><span class="comment"># 把最高版本限制为 TLS 1.0：失败</span></span><br><span class="line">curl -s --tls-max 1.0 -o /dev/null -w <span class="string">&quot;tls1.0 code=%&#123;http_code&#125;\n&quot;</span> https://httpbin.org/get ; <span class="built_in">echo</span> <span class="string">&quot;exit=$?&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p><code>--tlsv1.2</code> 表示”至少使用 TLS 1.2”，现代站点普遍满足，返回 <code>200</code>。<code>--tls-max 1.0</code> 把最高版本压到 TLS 1.0，而 httpbin 只接受 TLS 1.2 及以上，握手直接失败，状态码 <code>000</code>，退出码 <code>35</code>（SSL connect error）。这正好说明：TLS 版本协商失败时，curl 拿到的是连接错误，而不是某个 HTTP 状态码。</p>
+<h3 id="3-k-为什么危险"><a href="#3-k-为什么危险" class="headerlink" title="3. -k 为什么危险"></a>3. <code>-k</code> 为什么危险</h3><p><code>-k</code>（<code>--insecure</code>）让 curl 跳过证书链和域名校验。遇到自签名证书、过期证书时它能让请求”成功”，但同时也失去了对中间人攻击的防护。只在本地测试、内网自建服务等明确场景下使用，生产环境绝不能用它绕过证书错误——证书报错本身就是需要排查的安全信号。</p>
+<p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/curl-tls.jpg" alt="TLS 版本限制与握手过程"></p>
+<h2 id="七、安全向用法"><a href="#七、安全向用法" class="headerlink" title="七、安全向用法"></a>七、安全向用法</h2><p>curl 本身是中性工具，同样的参数既可用于正常调试，也可用于信息收集。作业里只对公开测试服务做演示。</p>
+<h3 id="1-Basic-认证：401-与-200-的差别"><a href="#1-Basic-认证：401-与-200-的差别" class="headerlink" title="1. Basic 认证：401 与 200 的差别"></a>1. Basic 认证：401 与 200 的差别</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 不带凭据：401</span></span><br><span class="line">curl -s -o /dev/null -w <span class="string">&quot;no-auth code=%&#123;http_code&#125;\n&quot;</span> https://httpbin.org/basic-auth/demo/pass123</span><br><span class="line"></span><br><span class="line"><span class="comment"># 带凭据：200，返回 authenticated: true</span></span><br><span class="line">curl -s -u demo:pass123 https://httpbin.org/basic-auth/demo/pass123</span><br></pre></td></tr></table></figure>
+
+<p><code>-u user:pass</code> 会把凭据做 Base64 编码放进 <code>Authorization</code> 头。Base64 只是编码不是加密，<strong>所以 Basic 认证必须走 HTTPS</strong>，否则凭据在链路上等同明文。</p>
+<h3 id="2-用-OPTIONS-看服务器允许的方法"><a href="#2-用-OPTIONS-看服务器允许的方法" class="headerlink" title="2. 用 OPTIONS 看服务器允许的方法"></a>2. 用 OPTIONS 看服务器允许的方法</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -s -i -X OPTIONS https://httpbin.org/get | <span class="built_in">head</span> -8</span><br></pre></td></tr></table></figure>
+
+<p>响应头里的 <code>Access-Control-Allow-Methods</code> 列出了该端点支持的方法（GET、POST、HEAD、PUT、DELETE、PATCH 等）。对自家 API 做联调时，这个请求能快速确认方法是否配置正确。</p>
+<h3 id="3-只做公开信息确认"><a href="#3-只做公开信息确认" class="headerlink" title="3. 只做公开信息确认"></a>3. 只做公开信息确认</h3><p><code>curl -I</code> 查看响应头、确认服务是否存活，属于公开信息层面的检查。但<strong>未授权地对第三方做目录探测、参数爆破、认证尝试，属于对目标系统的探测行为</strong>，可能触碰《网络安全法》第二十七条。实际操作必须限定在自己的资产、书面授权范围或 CTF&#x2F;靶场环境中。</p>
+<p><img src="/images/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A/curl-auth.jpg" alt="认证与 OPTIONS 探测"></p>
+<h2 id="八、踩坑记录"><a href="#八、踩坑记录" class="headerlink" title="八、踩坑记录"></a>八、踩坑记录</h2><h3 id="1-Windows-下中文参数变成-GBK"><a href="#1-Windows-下中文参数变成-GBK" class="headerlink" title="1. Windows 下中文参数变成 GBK"></a>1. Windows 下中文参数变成 GBK</h3><p>第一次执行：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -s -G --data-urlencode <span class="string">&quot;name=张三&quot;</span> https://httpbin.org/get</span><br></pre></td></tr></table></figure>
+
+<p>httpbin 回显的 <code>args.name</code> 是乱码 <code>����</code>，<code>url</code> 里的编码是 <code>%d5%c5%c8%fd</code>。这不是 UTF-8 的”张三”（应为 <code>%E5%BC%A0%E4%B8%89</code>），而是 <strong>GBK</strong> 编码。</p>
+<p>原因：Git Bash 里的 curl 是原生 Windows 程序，命令行参数经过 Windows 的 UTF-16 → 系统 ANSI 代码页（简体中文系统为 GBK&#x2F;CP936）转换，curl 实际发出的就是 GBK 字节，而 httpbin 按 UTF-8 解码，于是变成乱码。</p>
+<p>解决：<strong>不要把中文直接放在命令行参数里</strong>，改为写入 UTF-8 文件再用 <code>--data-urlencode &quot;name@文件&quot;</code> 读取：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">printf</span> <span class="string">&#x27;张三&#x27;</span> &gt; name.txt</span><br><span class="line">curl -s -G --data-urlencode <span class="string">&quot;name@name.txt&quot;</span> https://httpbin.org/get</span><br></pre></td></tr></table></figure>
+
+<p>这样 curl 从文件读取原始 UTF-8 字节，服务端就能正确解码。类似的编码问题在 Windows 下用 Python、Java 写 HTTP 客户端时也很常见。</p>
+<h3 id="2-302-不等于请求失败"><a href="#2-302-不等于请求失败" class="headerlink" title="2. 302 不等于请求失败"></a>2. 302 不等于请求失败</h3><p>只看到 <code>302</code> 就以为接口出错，是新手常见的误判。重定向是正常行为，关键看最终落地页。加上 <code>-L</code> 并用 <code>-w &quot;%{http_code} %{num_redirects}&quot;</code> 观察，才能判断链路是否走通。</p>
+<h3 id="3-w-的输出位置"><a href="#3-w-的输出位置" class="headerlink" title="3. -w 的输出位置"></a>3. <code>-w</code> 的输出位置</h3><p><code>-w</code> 输出到标准输出，响应体由 <code>-o</code> 指定去向。如果既想看响应体又想看统计，通常会写成 <code>curl ... -o body.txt -w &quot;...&quot;</code>；若把 <code>-w</code> 和管道混用，注意别让统计信息和 JSON 混在一起，导致后续解析失败。</p>
+<h3 id="4-Windows-下的引号差异"><a href="#4-Windows-下的引号差异" class="headerlink" title="4. Windows 下的引号差异"></a>4. Windows 下的引号差异</h3><p>Git Bash 中单引号可以安全包裹 JSON：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">curl -d <span class="string">&#x27;&#123;&quot;name&quot;:&quot;curl&quot;&#125;&#x27;</span> ...</span><br></pre></td></tr></table></figure>
+
+<p>但同样的命令放进 <code>cmd.exe</code> 或 PowerShell，单引号不再有特殊含义，需要改成双引号并转义内部引号，或者用 <code>--data @file.json</code> 从文件读取。跨终端复制命令时要留意这一点。</p>
+<h3 id="5-Schannel-后端看不到证书详情"><a href="#5-Schannel-后端看不到证书详情" class="headerlink" title="5. Schannel 后端看不到证书详情"></a>5. Schannel 后端看不到证书详情</h3><p>本机 <code>-v</code> 找不到 <code>subject:</code>、<code>issuer:</code> 这类行，不是命令写错了，而是 Schannel 不输出这些信息。需要证书详情时换用 OpenSSL 版 curl、浏览器开发者工具或 <code>openssl s_client -connect</code>。</p>
+<h3 id="6-v-输出开头的-debug-build-警告"><a href="#6-v-输出开头的-debug-build-警告" class="headerlink" title="6. -v 输出开头的 debug build 警告"></a>6. <code>-v</code> 输出开头的 debug build 警告</h3><p>执行 <code>curl -sv https://httpbin.org/get -o /dev/null</code> 时，输出开头会出现：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">*** WARNING ***</span><br><span class="line">* This is a debug build of libcurl, do not use in production.</span><br></pre></td></tr></table></figure>
+
+<p>这不是请求错误，也不是 TLS 握手失败，而是本机的 curl 使用了<strong>调试构建</strong>的 libcurl。调试构建在详细模式（<code>-v</code>）下会主动打印这条横幅，<code>curl --version</code> 第一行的 <code>WARNING: this libcurl is Debug-enabled</code> 说的是同一件事。它只在带 <code>-v</code> 的命令里出现，普通请求看不到。</p>
+<p>调试构建带有额外的断言和日志，性能和稳定性没有按生产环境优化，所以提示”不要用于生产”。它不影响本次实验的任何结果：<code>tls1.2 code=200</code>、<code>tls1.0 code=000</code>、<code>exit=35</code> 都是真实有效的。想确认当前用的是哪个 curl，可以用 <code>type -a curl</code>；需要正式版本时，换用 curl 官网或包管理器提供的 release 构建即可。</p>
+<h2 id="九、总结"><a href="#九、总结" class="headerlink" title="九、总结"></a>九、总结</h2><p>这次作业把 curl 从”一条命令”拆成了几个层次：</p>
+<ol>
+<li><strong>发起请求</strong>：默认 GET，<code>-X</code> 换方法，<code>-d</code>&#x2F;<code>-F</code> 带数据，<code>-H</code>&#x2F;<code>-A</code> 定制头部。</li>
+<li><strong>控制过程</strong>：<code>-G</code> 拼参数，<code>--data-urlencode</code> 处理编码，<code>-b</code>&#x2F;<code>-c</code> 管理 Cookie，<code>-L</code> 跟随跳转，<code>--connect-timeout</code>&#x2F;<code>--max-time</code> 控制超时。</li>
+<li><strong>读懂结果</strong>：<code>-i</code>&#x2F;<code>-I</code> 看响应头，<code>-v</code> 看完整往返，<code>-w</code> 提取状态码与耗时，<code>-o</code>&#x2F;<code>-O</code> 落盘。</li>
+<li><strong>安全边界</strong>：<code>--tlsv1.2</code>&#x2F;<code>--tls-max</code> 控制协议版本，<code>-u</code> 做认证，<code>-k</code> 只在测试环境使用；任何针对第三方目标的主动探测都必须先获得授权。</li>
+</ol>
+<p>curl 的价值在于把 HTTP 请求的每个部分都暴露成参数：方法、URL、头、体、Cookie、超时、TLS 版本、输出格式。理解这些参数，也就理解了 HTTP 报文的结构。相比图形化工具，它更适合写进脚本、放进 CI、在服务器上直接排错，这也是它几十年仍是开发者必备工具的原因。</p>
+
+      
+    </div>
+    <footer class="article-footer">
+      <a data-url="http://example.com/2026/11/09/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9ACurl%E7%9A%84%E4%BD%BF%E7%94%A8/" data-id="cuidDXGOg6GLsHSEB5D-5Tv8c" data-title="第四次作业：Curl的使用" class="article-share-link"><span class="fa fa-share">Share</span></a>
+      
+      
+      
+  <ul class="article-tag-list" itemprop="keywords"><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/HTTP/" rel="tag">HTTP</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/curl/" rel="tag">curl</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/%E5%91%BD%E4%BB%A4%E8%A1%8C/" rel="tag">命令行</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/%E6%8E%A5%E5%8F%A3%E8%B0%83%E8%AF%95/" rel="tag">接口调试</a></li></ul>
+
+    </footer>
+  </div>
+  
+</article>
+
+
+
+  
     <article id="post-第三次作业：关于ZoomEye" class="h-entry article article-type-post" itemprop="blogPost" itemscope itemtype="https://schema.org/BlogPosting">
   <div class="article-meta">
     <a href="/2026/11/02/%E7%AC%AC%E4%B8%89%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E5%85%B3%E4%BA%8EZoomEye/" class="article-date">
@@ -313,7 +612,7 @@
       
     </div>
     <footer class="article-footer">
-      <a data-url="http://example.com/2026/11/02/%E7%AC%AC%E4%B8%89%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E5%85%B3%E4%BA%8EZoomEye/" data-id="cuidWJ-Hxri8MlH5w2oXmh_kk" data-title="第三次作业：关于ZoomEye" class="article-share-link"><span class="fa fa-share">Share</span></a>
+      <a data-url="http://example.com/2026/11/02/%E7%AC%AC%E4%B8%89%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E5%85%B3%E4%BA%8EZoomEye/" data-id="cuid63A4iTwfPfQUwRM_UglDU" data-title="第三次作业：关于ZoomEye" class="article-share-link"><span class="fa fa-share">Share</span></a>
       
       
       
@@ -535,7 +834,7 @@
       
     </div>
     <footer class="article-footer">
-      <a data-url="http://example.com/2026/10/25/QQ%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90-PC-PC%E7%AB%AF%E3%80%81PC-%E6%89%8B%E6%9C%BA%E7%AB%AF/" data-id="cuidvmM9W9AhJq13XjLwaBrYZ" data-title="QQ流量分析(PC-PC端、PC-手机端)" class="article-share-link"><span class="fa fa-share">Share</span></a>
+      <a data-url="http://example.com/2026/10/25/QQ%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90-PC-PC%E7%AB%AF%E3%80%81PC-%E6%89%8B%E6%9C%BA%E7%AB%AF/" data-id="cuidD92GS-IkIP0tZY2zP__Lx" data-title="QQ流量分析(PC-PC端、PC-手机端)" class="article-share-link"><span class="fa fa-share">Share</span></a>
       
       
       
@@ -656,7 +955,7 @@
       
     </div>
     <footer class="article-footer">
-      <a data-url="http://example.com/2026/10/25/%E5%85%B3%E4%BA%8E%E6%88%91%E5%AF%B9%E7%AD%89%E4%BF%9D2-0%E7%9A%84%E7%90%86%E8%A7%A3/" data-id="cuidoAQeUem1YCj7r-l3YlJoY" data-title="关于我对等保2.0的理解" class="article-share-link"><span class="fa fa-share">Share</span></a>
+      <a data-url="http://example.com/2026/10/25/%E5%85%B3%E4%BA%8E%E6%88%91%E5%AF%B9%E7%AD%89%E4%BF%9D2-0%E7%9A%84%E7%90%86%E8%A7%A3/" data-id="cuid40n8LBiJgunYaqJJB9mfa" data-title="关于我对等保2.0的理解" class="article-share-link"><span class="fa fa-share">Share</span></a>
       
       
       
@@ -709,7 +1008,7 @@
       
     </div>
     <footer class="article-footer">
-      <a data-url="http://example.com/2026/09/30/hello-world/" data-id="cuiddRhyIP4nBFJEOzD-Qwjbf" data-title="Hello World" class="article-share-link"><span class="fa fa-share">Share</span></a>
+      <a data-url="http://example.com/2026/09/30/hello-world/" data-id="cuidFiXYUy9d4SNnqGPxVBMYB" data-title="Hello World" class="article-share-link"><span class="fa fa-share">Share</span></a>
       
       
       
@@ -734,7 +1033,7 @@
   <div class="widget-wrap">
     <h3 class="widget-title">Tags</h3>
     <div class="widget">
-      <ul class="tag-list" itemprop="keywords"><li class="tag-list-item"><a class="tag-list-link" href="/tags/HTTP/" rel="tag">HTTP</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/QQ/" rel="tag">QQ</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Wireshark/" rel="tag">Wireshark</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/ZoomEye/" rel="tag">ZoomEye</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E4%BF%A1%E6%81%AF%E6%94%B6%E9%9B%86/" rel="tag">信息收集</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E5%AD%90%E5%9F%9F%E5%90%8D%E6%94%B6%E9%9B%86/" rel="tag">子域名收集</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" rel="tag">流量分析</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%AD%89%E4%BF%9D2-0/" rel="tag">等保2.0</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%AD%89%E7%BA%A7%E4%BF%9D%E6%8A%A4/" rel="tag">等级保护</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/" rel="tag">网络安全</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%BD%91%E7%BB%9C%E7%A9%BA%E9%97%B4%E6%B5%8B%E7%BB%98/" rel="tag">网络空间测绘</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E9%9A%90%E7%A7%81%E4%BF%9D%E6%8A%A4/" rel="tag">隐私保护</a></li></ul>
+      <ul class="tag-list" itemprop="keywords"><li class="tag-list-item"><a class="tag-list-link" href="/tags/HTTP/" rel="tag">HTTP</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/QQ/" rel="tag">QQ</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Wireshark/" rel="tag">Wireshark</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/ZoomEye/" rel="tag">ZoomEye</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/curl/" rel="tag">curl</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E4%BF%A1%E6%81%AF%E6%94%B6%E9%9B%86/" rel="tag">信息收集</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E5%91%BD%E4%BB%A4%E8%A1%8C/" rel="tag">命令行</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E5%AD%90%E5%9F%9F%E5%90%8D%E6%94%B6%E9%9B%86/" rel="tag">子域名收集</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%8E%A5%E5%8F%A3%E8%B0%83%E8%AF%95/" rel="tag">接口调试</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" rel="tag">流量分析</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%AD%89%E4%BF%9D2-0/" rel="tag">等保2.0</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%AD%89%E7%BA%A7%E4%BF%9D%E6%8A%A4/" rel="tag">等级保护</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/" rel="tag">网络安全</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%BD%91%E7%BB%9C%E7%A9%BA%E9%97%B4%E6%B5%8B%E7%BB%98/" rel="tag">网络空间测绘</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E9%9A%90%E7%A7%81%E4%BF%9D%E6%8A%A4/" rel="tag">隐私保护</a></li></ul>
     </div>
   </div>
 
@@ -744,7 +1043,7 @@
   <div class="widget-wrap">
     <h3 class="widget-title">Tag Cloud</h3>
     <div class="widget tagcloud">
-      <a href="/tags/HTTP/" style="font-size: 10px;">HTTP</a> <a href="/tags/QQ/" style="font-size: 10px;">QQ</a> <a href="/tags/Wireshark/" style="font-size: 10px;">Wireshark</a> <a href="/tags/ZoomEye/" style="font-size: 10px;">ZoomEye</a> <a href="/tags/%E4%BF%A1%E6%81%AF%E6%94%B6%E9%9B%86/" style="font-size: 10px;">信息收集</a> <a href="/tags/%E5%AD%90%E5%9F%9F%E5%90%8D%E6%94%B6%E9%9B%86/" style="font-size: 10px;">子域名收集</a> <a href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" style="font-size: 10px;">流量分析</a> <a href="/tags/%E7%AD%89%E4%BF%9D2-0/" style="font-size: 10px;">等保2.0</a> <a href="/tags/%E7%AD%89%E7%BA%A7%E4%BF%9D%E6%8A%A4/" style="font-size: 10px;">等级保护</a> <a href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/" style="font-size: 20px;">网络安全</a> <a href="/tags/%E7%BD%91%E7%BB%9C%E7%A9%BA%E9%97%B4%E6%B5%8B%E7%BB%98/" style="font-size: 10px;">网络空间测绘</a> <a href="/tags/%E9%9A%90%E7%A7%81%E4%BF%9D%E6%8A%A4/" style="font-size: 10px;">隐私保护</a>
+      <a href="/tags/HTTP/" style="font-size: 15px;">HTTP</a> <a href="/tags/QQ/" style="font-size: 10px;">QQ</a> <a href="/tags/Wireshark/" style="font-size: 10px;">Wireshark</a> <a href="/tags/ZoomEye/" style="font-size: 10px;">ZoomEye</a> <a href="/tags/curl/" style="font-size: 10px;">curl</a> <a href="/tags/%E4%BF%A1%E6%81%AF%E6%94%B6%E9%9B%86/" style="font-size: 10px;">信息收集</a> <a href="/tags/%E5%91%BD%E4%BB%A4%E8%A1%8C/" style="font-size: 10px;">命令行</a> <a href="/tags/%E5%AD%90%E5%9F%9F%E5%90%8D%E6%94%B6%E9%9B%86/" style="font-size: 10px;">子域名收集</a> <a href="/tags/%E6%8E%A5%E5%8F%A3%E8%B0%83%E8%AF%95/" style="font-size: 10px;">接口调试</a> <a href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" style="font-size: 10px;">流量分析</a> <a href="/tags/%E7%AD%89%E4%BF%9D2-0/" style="font-size: 10px;">等保2.0</a> <a href="/tags/%E7%AD%89%E7%BA%A7%E4%BF%9D%E6%8A%A4/" style="font-size: 10px;">等级保护</a> <a href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/" style="font-size: 20px;">网络安全</a> <a href="/tags/%E7%BD%91%E7%BB%9C%E7%A9%BA%E9%97%B4%E6%B5%8B%E7%BB%98/" style="font-size: 10px;">网络空间测绘</a> <a href="/tags/%E9%9A%90%E7%A7%81%E4%BF%9D%E6%8A%A4/" style="font-size: 10px;">隐私保护</a>
     </div>
   </div>
 
@@ -764,6 +1063,10 @@
     <h3 class="widget-title">Recent Posts</h3>
     <div class="widget">
       <ul>
+        
+          <li>
+            <a href="/2026/11/09/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9ACurl%E7%9A%84%E4%BD%BF%E7%94%A8/">第四次作业：Curl的使用</a>
+          </li>
         
           <li>
             <a href="/2026/11/02/%E7%AC%AC%E4%B8%89%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E5%85%B3%E4%BA%8EZoomEye/">第三次作业：关于ZoomEye</a>
