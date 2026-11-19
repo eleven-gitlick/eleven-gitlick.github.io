@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  
+  
+  <title>第五次作业：笑脸漏洞和搭建皮卡丘靶场 | Hexo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <meta name="description" content="这次作业分两部分，一部分是复现 vsftpd 2.3.4 的“笑脸漏洞”，写一个简单的检测脚本，另一部分是搭好皮卡丘靶场，确认能正常访问；测试只在本机的 VMware NAT 网段里做，靶机是 Metasploitable2，不碰别的机器。 一、实验环境   角色 系统 &#x2F; 工具 地址    运行脚本 Windows 11 + Python 3.14 192.168.196.1（VMn">
+<meta property="og:type" content="article">
+<meta property="og:title" content="第五次作业：笑脸漏洞和搭建皮卡丘靶场">
+<meta property="og:url" content="http://example.com/2026/11/10/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E7%AC%91%E8%84%B8%E6%BC%8F%E6%B4%9E%E5%92%8C%E6%90%AD%E5%BB%BA%E7%9A%AE%E5%8D%A1%E4%B8%98%E9%9D%B6%E5%9C%BA/index.html">
+<meta property="og:site_name" content="Hexo">
+<meta property="og:description" content="这次作业分两部分，一部分是复现 vsftpd 2.3.4 的“笑脸漏洞”，写一个简单的检测脚本，另一部分是搭好皮卡丘靶场，确认能正常访问；测试只在本机的 VMware NAT 网段里做，靶机是 Metasploitable2，不碰别的机器。 一、实验环境   角色 系统 &#x2F; 工具 地址    运行脚本 Windows 11 + Python 3.14 192.168.196.1（VMn">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="http://example.com/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/%E4%BD%9C%E4%B8%9A%E8%A6%81%E6%B1%82.jpg">
+<meta property="og:image" content="http://example.com/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-02-code-1.png">
+<meta property="og:image" content="http://example.com/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-03-code-2.png">
+<meta property="og:image" content="http://example.com/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-04-run.png">
+<meta property="og:image" content="http://example.com/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-05-source-trigger.png">
+<meta property="og:image" content="http://example.com/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-06-source-payload.png">
+<meta property="og:image" content="http://example.com/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/pikachu-01-home.png">
+<meta property="og:image" content="http://example.com/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/pikachu-02-sqli.png">
+<meta property="article:published_time" content="2026-11-10T06:45:33.000Z">
+<meta property="article:modified_time" content="2026-11-19T07:42:40.850Z">
+<meta property="article:author" content="John Doe">
+<meta property="article:tag" content="CVE-2011-2523">
+<meta property="article:tag" content="Pikachu">
+<meta property="article:tag" content="Python">
+<meta property="article:tag" content="vsftpd">
+<meta property="article:tag" content="漏洞分析">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/%E4%BD%9C%E4%B8%9A%E8%A6%81%E6%B1%82.jpg">
+  
+    <link rel="alternate" href="/atom.xml" title="Hexo" type="application/atom+xml">
+  
+  
+    <link rel="shortcut icon" href="/favicon.png">
+  
+  
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  
+    
+<link rel="stylesheet" href="/fancybox/jquery.fancybox.min.css">
+
+  
+  
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fork-awesome@1.2.0/css/fork-awesome.min.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+
+<body>
+  <div id="container">
+    <div id="wrap">
+      <header id="header">
+  <div id="banner"></div>
+  <div id="header-outer" class="outer">
+    <div id="header-title" class="inner">
+      <h1 id="logo-wrap">
+        <a href="/" id="logo">Hexo</a>
+      </h1>
+      
+    </div>
+    <div id="header-inner" class="inner">
+      <nav id="main-nav">
+        <a id="main-nav-toggle" class="nav-icon"><span class="fa fa-bars"></span></a>
+        
+          <a class="main-nav-link" href="/">Home</a>
+        
+          <a class="main-nav-link" href="/archives">Archives</a>
+        
+      </nav>
+      <nav id="sub-nav">
+        
+        
+          <a class="nav-icon" href="/atom.xml" title="RSS Feed"><span class="fa fa-rss"></span></a>
+        
+        <a class="nav-icon nav-search-btn" title="Search"><span class="fa fa-search"></span></a>
+      </nav>
+      <div id="search-form-wrap">
+        <form action="//google.com/search" method="get" accept-charset="UTF-8" class="search-form"><input type="search" name="q" class="search-form-input" placeholder="Search"><button type="submit" class="search-form-submit">&#xF002;</button><input type="hidden" name="sitesearch" value="http://example.com"></form>
+      </div>
+    </div>
+  </div>
+</header>
+
+      <div class="outer">
+        <section id="main"><article id="post-第五次作业：笑脸漏洞和搭建皮卡丘靶场" class="h-entry article article-type-post" itemprop="blogPost" itemscope itemtype="https://schema.org/BlogPosting">
+  <div class="article-meta">
+    <a href="/2026/11/10/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E7%AC%91%E8%84%B8%E6%BC%8F%E6%B4%9E%E5%92%8C%E6%90%AD%E5%BB%BA%E7%9A%AE%E5%8D%A1%E4%B8%98%E9%9D%B6%E5%9C%BA/" class="article-date">
+  <time class="dt-published" datetime="2026-11-10T06:45:33.000Z" itemprop="datePublished">2026-11-10</time>
+</a>
+    
+  </div>
+  <div class="article-inner">
+    
+    
+      <header class="article-header">
+        
+  
+    <h1 class="p-name article-title" itemprop="headline name">
+      第五次作业：笑脸漏洞和搭建皮卡丘靶场
+    </h1>
+  
+
+      </header>
+    
+    <div class="e-content article-entry" itemprop="articleBody">
+      
+        <p><img src="/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/%E4%BD%9C%E4%B8%9A%E8%A6%81%E6%B1%82.jpg" alt="第五次作业要求"></p>
+<p>这次作业分两部分，一部分是复现 vsftpd 2.3.4 的“笑脸漏洞”，写一个简单的检测脚本，另一部分是搭好皮卡丘靶场，确认能正常访问；测试只在本机的 VMware NAT 网段里做，靶机是 Metasploitable2，不碰别的机器。</p>
+<h2 id="一、实验环境"><a href="#一、实验环境" class="headerlink" title="一、实验环境"></a>一、实验环境</h2><table>
+<thead>
+<tr>
+<th>角色</th>
+<th>系统 &#x2F; 工具</th>
+<th>地址</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>运行脚本</td>
+<td>Windows 11 + Python 3.14</td>
+<td>192.168.196.1（VMnet8）</td>
+</tr>
+<tr>
+<td>靶机</td>
+<td>Metasploitable2（VMware，NAT）</td>
+<td>192.168.196.131</td>
+</tr>
+<tr>
+<td>备用攻击机</td>
+<td>Kali（VMware，NAT）</td>
+<td>已准备，本次未使用</td>
+</tr>
+</tbody></table>
+<p>靶机是课程给的 Metasploitable2，里面自带带后门的 vsftpd 2.3.4；Kali 也准备好了，不过这次脚本直接在 Windows 上跑，Python 环境现成，宿主机和靶机都在 VMnet8 网段，省得传文件。</p>
+<p>先看一下端口，21 是 FTP 服务，6200 是后门端口，触发之前 6200 应该是关着的。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">192.168.196.131:21    open</span><br><span class="line">192.168.196.131:6200  closed</span><br></pre></td></tr></table></figure>
+
+<h2 id="二、这个漏洞是怎么回事"><a href="#二、这个漏洞是怎么回事" class="headerlink" title="二、这个漏洞是怎么回事"></a>二、这个漏洞是怎么回事</h2><p>“笑脸漏洞”说的是 vsftpd 2.3.4 的源代码包被人动了手脚，编号是 CVE-2011-2523；2011 年 6 月底到 7 月初，官方下载渠道上的 2.3.4 源码被篡改，里面多了两段代码，一段在用户名校验里找 <code>:)</code>，另一段找到之后就在 6200 端口开一个 shell，因为触发用的字符串是个笑脸，所以叫“笑脸漏洞”。</p>
+<p>这个漏洞影响的是被改过的 2.3.4 发行包，后面的版本没有这段代码；它的危害很直接，不用知道账号密码，只要发一个带 <code>:)</code> 的用户名，就能在 6200 端口拿到 root 权限的命令行。</p>
+<h2 id="三、检测脚本怎么写"><a href="#三、检测脚本怎么写" class="headerlink" title="三、检测脚本怎么写"></a>三、检测脚本怎么写</h2><p>思路很简单，先连 21 端口，读一下版本信息，确认是 vsFTPd 2.3.4，然后发 <code>USER test:)</code>，再发 <code>PASS test</code>，接着连 6200，发命令、读回显。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">连接 21 → 读版本信息 → 发 USER test:) → 发 PASS test → 连 6200 → 执行命令</span><br></pre></td></tr></table></figure>
+
+<p>调试的时候踩了几个坑，这里记一下：不能只发 <code>USER :)</code>，因为登录校验会先看用户名的第一个字符，单独的 <code>:)</code> 会被拒绝，得用 <code>test:)</code> 这种前面正常、后面带笑脸的写法；发完 <code>PASS</code> 不要等回复，后门这时候已经去 6200 端口等连接了，等下去只会超时；也不要先连一下 6200 去探端口，后门只接一次连接，探完这次，shell 就被用掉了，触发之后直接连 6200 就行。</p>
+<p>脚本的完整代码放在 <code>/images/第五次作业/vsftpd_234_poc.py</code>，核心代码截图如下：</p>
+<p><img src="/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-02-code-1.png" alt="PoC 源码 1&#x2F;2"></p>
+<p><img src="/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-03-code-2.png" alt="PoC 源码 2&#x2F;2"></p>
+<h2 id="四、测试结果"><a href="#四、测试结果" class="headerlink" title="四、测试结果"></a>四、测试结果</h2><p>在 6200 关闭的状态下运行：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">python vsftpd_234_poc.py 192.168.196.131 -c <span class="string">&quot;id; uname -a; whoami; head -3 /etc/passwd&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">[*] connecting to 192.168.196.131:21</span><br><span class="line">[*] banner: 220 (vsFTPd 2.3.4)</span><br><span class="line">[*] sending b&#x27;USER test:)\r\n&#x27;</span><br><span class="line">[*] executing: id; uname -a; whoami; head -3 /etc/passwd</span><br><span class="line">[+] backdoor port 6200 is open</span><br><span class="line">[+] shell output:</span><br><span class="line">uid=0(root) gid=0(root)</span><br><span class="line">Linux metasploitable 2.6.24-16-server #1 SMP Thu Apr 10 13:58:00 UTC 2008 i686 GNU/Linux</span><br><span class="line">root</span><br><span class="line">root:x:0:0:root:/root:/bin/bash</span><br><span class="line">daemon:x:1:1:daemon:/usr/sbin:/bin/sh</span><br><span class="line">bin:x:2:2:bin:/bin:/bin/sh</span><br></pre></td></tr></table></figure>
+
+<p><img src="/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-04-run.png" alt="PoC 运行结果"></p>
+<p>从结果看，版本信息是 <code>220 (vsFTPd 2.3.4)</code>，对得上；发完 <code>USER test:)</code> 之后，6200 就开了；<code>id</code> 返回 <code>uid=0(root)</code>，<code>whoami</code> 返回 <code>root</code>，说明拿到的是最高权限；<code>/etc/passwd</code> 也能正常读出来，命令确实执行了。</p>
+<p>这个 shell 只能用一次，当前连接关掉之后，后门进程也就结束了，想再执行命令，重新触发一次就行。</p>
+<h2 id="五、源码里改了什么（高阶要求）"><a href="#五、源码里改了什么（高阶要求）" class="headerlink" title="五、源码里改了什么（高阶要求）"></a>五、源码里改了什么（高阶要求）</h2><p>这部分简单说一下。</p>
+<p>这个后门不是利用程序出错触发的，而是有人直接在源码里加了一段逻辑，大概的调用过程是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">USER test:)</span><br><span class="line">  → handle_login()</span><br><span class="line">  → str_contains_space()</span><br><span class="line">  → vsf_sysutil_extra()</span><br><span class="line">  → 在 6200 端口监听，收到连接后启动 /bin/sh</span><br></pre></td></tr></table></figure>
+
+<p><img src="/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-05-source-trigger.png" alt="触发点与调用点"></p>
+<p><code>str_contains_space()</code> 原本是检查字符串里有没有空格的，正常逻辑遇到空格返回 1，循环结束返回 0；被改过的版本在 <code>if</code> 后面多了一个 <code>else if</code>，只要字符串里出现连续的 <code>:)</code>，就会去调用后门函数。</p>
+<p>这段代码藏在输入检查的循环里，函数名也看不出来问题，不跟上游源码逐行对比的话，不太容易发现。</p>
+<p>后门函数 <code>vsf_sysutil_extra()</code> 在 <code>sysdeputil.c</code> 里，做的事情很直接：在 6200 端口开一个服务，等着别人连过来；收到连接之后，把输入输出都接到这条连接上，然后启动一个命令行（<code>/bin/sh</code>）；整个过程没有认证，也不看来源 IP，谁能连上 6200，谁就能执行命令。</p>
+<p><img src="/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/smiley-06-source-payload.png" alt="后门函数"></p>
+<p>为什么是 root 呢，因为 vsftpd 启动的时候有一个权限比较高的进程，负责登录校验，<code>handle_login()</code> 就在这个进程里跑；<code>USER test:)</code> 触发后门的时候，执行后门函数的也是这个进程，所以拿到的 shell 就是 root；这也解释了为什么发完 <code>PASS</code> 收不到正常回复，因为处理这次登录的进程已经去 6200 端口等着了，不再走原来的登录流程。</p>
+<h2 id="六、怎么修"><a href="#六、怎么修" class="headerlink" title="六、怎么修"></a>六、怎么修</h2><p>修复的话，最直接的是升级到 2.3.5 或更高版本，不要用来历不明的 2.3.4 包，升级后重新编译；如果必须用 2.3.4，就把 <code>str.c</code> 里的 <code>else if</code> 分支和 <code>sysdeputil.c</code> 里的后门函数删掉，再重新编译。</p>
+<p>平时下载源码，要核对官方给的校验值和签名，跟上游版本对比一下，重点看登录、输入校验这些地方；网络上把 6200 封掉，FTP 只对可信网段开放，入侵检测系统也可以加一条匹配 <code>USER</code> 里带 <code>:)</code> 的规则；再用容器之类的办法限制影响范围，关掉不必要的服务。</p>
+<h2 id="七、皮卡丘靶场"><a href="#七、皮卡丘靶场" class="headerlink" title="七、皮卡丘靶场"></a>七、皮卡丘靶场</h2><p>第二部分是搭 Pikachu，环境如下：</p>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>版本 &#x2F; 配置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>XAMPP</td>
+<td>7.4.33（Apache + PHP + MariaDB）</td>
+</tr>
+<tr>
+<td>Apache</td>
+<td><code>127.0.0.1:8081</code>（80 被 IIS 占用，所以改到 8081）</td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td><code>127.0.0.1:3306</code></td>
+</tr>
+<tr>
+<td>Pikachu</td>
+<td><code>D:\xampp\htdocs\pikachu</code></td>
+</tr>
+<tr>
+<td>访问地址</td>
+<td><code>http://127.0.0.1:8081/pikachu/</code></td>
+</tr>
+<tr>
+<td>备注</td>
+<td>pkxss 后台已初始化</td>
+</tr>
+</tbody></table>
+<p>搭建的时候，XAMPP 控制面板报了一个端口 80 被占用的错，原因是面板读的是自己的 <code>xampp-control.ini</code>，不是 <code>httpd.conf</code>；把 <code>[ServicePorts]</code> 里的 Apache 改成 8081，再把默认端口预检查关掉，Apache 和 MySQL 就能起来了。</p>
+<p>搭好后的首页：</p>
+<p><img src="/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/pikachu-01-home.png" alt="Pikachu 首页"></p>
+<p>在“SQL-Inject → 字符型注入”里用 <code>kobe&#39; or &#39;1&#39;=&#39;1</code> 查询，返回了 7 个用户，说明 Web 服务和数据库都正常：</p>
+<p><img src="/images/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A/pikachu-02-sqli.png" alt="Pikachu 字符型 SQL 注入"></p>
+<p>各个关卡的详细通关过程，后面另开一篇写。</p>
+<h2 id="八、总结"><a href="#八、总结" class="headerlink" title="八、总结"></a>八、总结</h2><p>这次作业做下来，感觉把“怎么利用”和“为什么会这样”串起来了：从利用上看，笑脸漏洞的脚本很简单，核心就是几条网络请求；从源码上看，后门藏在一个看起来很正常的功能里，触发条件只有两个字节；从修复上看，光升级版本还不够，源码校验、依赖检查、最小权限和网络隔离都得跟上。</p>
+<p>皮卡丘靶场也能正常访问了，后面会按模块一个个练，把过程整理成单独的博客。</p>
+<h2 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h2><ul>
+<li><a target="_blank" rel="noopener" href="https://nvd.nist.gov/vuln/detail/CVE-2011-2523">NVD - CVE-2011-2523</a></li>
+<li><a target="_blank" rel="noopener" href="https://www.rapid7.com/db/modules/exploit/unix/ftp/vsftpd_234_backdoor/">Rapid7 - vsftpd 2.3.4 Backdoor</a></li>
+<li><a target="_blank" rel="noopener" href="https://security.appspot.com/vsftpd.html">vsftpd 官方页面</a></li>
+<li><a target="_blank" rel="noopener" href="https://github.com/DoctorKisow/vsftpd-2.3.4">带后门的 vsftpd 2.3.4 源码分析副本</a></li>
+</ul>
+
+      
+    </div>
+    <footer class="article-footer">
+      <a data-url="http://example.com/2026/11/10/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E7%AC%91%E8%84%B8%E6%BC%8F%E6%B4%9E%E5%92%8C%E6%90%AD%E5%BB%BA%E7%9A%AE%E5%8D%A1%E4%B8%98%E9%9D%B6%E5%9C%BA/" data-id="cuidVpLEU2wOcfECxkc9xRdPU" data-title="第五次作业：笑脸漏洞和搭建皮卡丘靶场" class="article-share-link"><span class="fa fa-share">Share</span></a>
+      
+      
+      
+  <ul class="article-tag-list" itemprop="keywords"><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/CVE-2011-2523/" rel="tag">CVE-2011-2523</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/Pikachu/" rel="tag">Pikachu</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/Python/" rel="tag">Python</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/vsftpd/" rel="tag">vsftpd</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/%E6%BC%8F%E6%B4%9E%E5%88%86%E6%9E%90/" rel="tag">漏洞分析</a></li></ul>
+
+    </footer>
+  </div>
+  
+    
+<nav id="article-nav">
+  
+  
+    <a href="/2026/11/09/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9ACurl%E7%9A%84%E4%BD%BF%E7%94%A8/" id="article-nav-older" class="article-nav-link-wrap">
+      <strong class="article-nav-caption">Older</strong>
+      <div class="article-nav-title">第四次作业：Curl的使用</div>
+    </a>
+  
+</nav>
+
+  
+</article>
+
+
+</section>
+        
+          <aside id="sidebar">
+  
+    
+
+  
+    
+  <div class="widget-wrap">
+    <h3 class="widget-title">Tags</h3>
+    <div class="widget">
+      <ul class="tag-list" itemprop="keywords"><li class="tag-list-item"><a class="tag-list-link" href="/tags/CVE-2011-2523/" rel="tag">CVE-2011-2523</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/HTTP/" rel="tag">HTTP</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Pikachu/" rel="tag">Pikachu</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Python/" rel="tag">Python</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/QQ/" rel="tag">QQ</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Wireshark/" rel="tag">Wireshark</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/ZoomEye/" rel="tag">ZoomEye</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/curl/" rel="tag">curl</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/vsftpd/" rel="tag">vsftpd</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E4%BF%A1%E6%81%AF%E6%94%B6%E9%9B%86/" rel="tag">信息收集</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E5%91%BD%E4%BB%A4%E8%A1%8C/" rel="tag">命令行</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E5%AD%90%E5%9F%9F%E5%90%8D%E6%94%B6%E9%9B%86/" rel="tag">子域名收集</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%8E%A5%E5%8F%A3%E8%B0%83%E8%AF%95/" rel="tag">接口调试</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" rel="tag">流量分析</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%BC%8F%E6%B4%9E%E5%88%86%E6%9E%90/" rel="tag">漏洞分析</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%AD%89%E4%BF%9D2-0/" rel="tag">等保2.0</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%AD%89%E7%BA%A7%E4%BF%9D%E6%8A%A4/" rel="tag">等级保护</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/" rel="tag">网络安全</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%BD%91%E7%BB%9C%E7%A9%BA%E9%97%B4%E6%B5%8B%E7%BB%98/" rel="tag">网络空间测绘</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E9%9A%90%E7%A7%81%E4%BF%9D%E6%8A%A4/" rel="tag">隐私保护</a></li></ul>
+    </div>
+  </div>
+
+
+  
+    
+  <div class="widget-wrap">
+    <h3 class="widget-title">Tag Cloud</h3>
+    <div class="widget tagcloud">
+      <a href="/tags/CVE-2011-2523/" style="font-size: 10px;">CVE-2011-2523</a> <a href="/tags/HTTP/" style="font-size: 15px;">HTTP</a> <a href="/tags/Pikachu/" style="font-size: 10px;">Pikachu</a> <a href="/tags/Python/" style="font-size: 10px;">Python</a> <a href="/tags/QQ/" style="font-size: 10px;">QQ</a> <a href="/tags/Wireshark/" style="font-size: 10px;">Wireshark</a> <a href="/tags/ZoomEye/" style="font-size: 10px;">ZoomEye</a> <a href="/tags/curl/" style="font-size: 10px;">curl</a> <a href="/tags/vsftpd/" style="font-size: 10px;">vsftpd</a> <a href="/tags/%E4%BF%A1%E6%81%AF%E6%94%B6%E9%9B%86/" style="font-size: 10px;">信息收集</a> <a href="/tags/%E5%91%BD%E4%BB%A4%E8%A1%8C/" style="font-size: 10px;">命令行</a> <a href="/tags/%E5%AD%90%E5%9F%9F%E5%90%8D%E6%94%B6%E9%9B%86/" style="font-size: 10px;">子域名收集</a> <a href="/tags/%E6%8E%A5%E5%8F%A3%E8%B0%83%E8%AF%95/" style="font-size: 10px;">接口调试</a> <a href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" style="font-size: 10px;">流量分析</a> <a href="/tags/%E6%BC%8F%E6%B4%9E%E5%88%86%E6%9E%90/" style="font-size: 10px;">漏洞分析</a> <a href="/tags/%E7%AD%89%E4%BF%9D2-0/" style="font-size: 10px;">等保2.0</a> <a href="/tags/%E7%AD%89%E7%BA%A7%E4%BF%9D%E6%8A%A4/" style="font-size: 10px;">等级保护</a> <a href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/" style="font-size: 20px;">网络安全</a> <a href="/tags/%E7%BD%91%E7%BB%9C%E7%A9%BA%E9%97%B4%E6%B5%8B%E7%BB%98/" style="font-size: 10px;">网络空间测绘</a> <a href="/tags/%E9%9A%90%E7%A7%81%E4%BF%9D%E6%8A%A4/" style="font-size: 10px;">隐私保护</a>
+    </div>
+  </div>
+
+  
+    
+  <div class="widget-wrap">
+    <h3 class="widget-title">Archives</h3>
+    <div class="widget">
+      <ul class="archive-list"><li class="archive-list-item"><a class="archive-list-link" href="/archives/2026/11/">November 2026</a></li><li class="archive-list-item"><a class="archive-list-link" href="/archives/2026/10/">October 2026</a></li><li class="archive-list-item"><a class="archive-list-link" href="/archives/2026/09/">September 2026</a></li></ul>
+    </div>
+  </div>
+
+
+  
+    
+  <div class="widget-wrap">
+    <h3 class="widget-title">Recent Posts</h3>
+    <div class="widget">
+      <ul>
+        
+          <li>
+            <a href="/2026/11/10/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E7%AC%91%E8%84%B8%E6%BC%8F%E6%B4%9E%E5%92%8C%E6%90%AD%E5%BB%BA%E7%9A%AE%E5%8D%A1%E4%B8%98%E9%9D%B6%E5%9C%BA/">第五次作业：笑脸漏洞和搭建皮卡丘靶场</a>
+          </li>
+        
+          <li>
+            <a href="/2026/11/09/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9ACurl%E7%9A%84%E4%BD%BF%E7%94%A8/">第四次作业：Curl的使用</a>
+          </li>
+        
+          <li>
+            <a href="/2026/11/02/%E7%AC%AC%E4%B8%89%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E5%85%B3%E4%BA%8EZoomEye/">第三次作业：关于ZoomEye</a>
+          </li>
+        
+          <li>
+            <a href="/2026/10/25/QQ%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90-PC-PC%E7%AB%AF%E3%80%81PC-%E6%89%8B%E6%9C%BA%E7%AB%AF/">QQ流量分析(PC-PC端、PC-手机端)</a>
+          </li>
+        
+          <li>
+            <a href="/2026/10/25/%E5%85%B3%E4%BA%8E%E6%88%91%E5%AF%B9%E7%AD%89%E4%BF%9D2-0%E7%9A%84%E7%90%86%E8%A7%A3/">关于我对等保2.0的理解</a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+
+  
+</aside>
+        
+      </div>
+      <footer id="footer">
+  
+  <div class="outer">
+    <div id="footer-info" class="inner">
+      
+      &copy; 2026 John Doe<br>
+      Powered by <a href="https://hexo.io/" target="_blank">Hexo</a>
+    </div>
+  </div>
+</footer>
+
+    </div>
+    <nav id="mobile-nav">
+  
+    <a href="/" class="mobile-nav-link">Home</a>
+  
+    <a href="/archives" class="mobile-nav-link">Archives</a>
+  
+</nav>
+    
+
+
+<script src="/js/jquery-3.6.4.min.js"></script>
+
+
+
+  
+<script src="/fancybox/jquery.fancybox.min.js"></script>
+
+
+
+
+<script src="/js/script.js"></script>
+
+
+
+
+
+  </div>
+</body>
+</html>

