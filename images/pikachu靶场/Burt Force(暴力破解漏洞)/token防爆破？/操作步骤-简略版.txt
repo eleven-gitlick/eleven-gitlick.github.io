@@ -1,0 +1,11 @@
+步骤一：在Username框输入admin，Password框输入111111，然后点login
+得到picture1
+此时Burp拦截到POST请求，然后右键username=admin&password=111111&token=319856b0e72431a2cf092282174&submit=Login，点Send to Repeater
+得到picture2
+
+步骤二：修改Repeater 里的数据包，测试 pikachu
+username=admin&password=111111&token=319856b0e72431a2cf092282174&submit=Login中的admin改成pikachu，111111改成000000，得到请求体：username=pikachu&password=000000&token=319856b0e72431a2cf092282174&submit=Login，然后点击左上角send发送
+得到picture3和picture4
+
+步骤三：看右边的Response → Render：出现 login success，成功！
+得到picture5

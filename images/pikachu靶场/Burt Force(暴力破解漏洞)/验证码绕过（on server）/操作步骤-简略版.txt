@@ -1,0 +1,31 @@
+步骤一：在Username框输入admin，Password框输入111111，验证码框输入对应验证码，然后点login
+得到picture1
+此时Burp拦截到POST请求，然后右键username=admin&password=111111&vcode=bnzfd7&submit=Login，点Send to Intruder
+得到picture2
+
+步骤二：切到 Intruder → Positions
+先点 Clear § 清空所有自动标记的变量
+选中 username= 后面的值，点 Add §；选中 password= 后面的值，点 Add §；vcode的值不加标记，固定写死刚才拿到的正确验证码
+Attack type（攻击类型）改成 Cluster bomb（集束炸弹）
+
+步骤三：Payloads（载荷 / 字典）配置
+1、Payload set = 1（对应 username）
+Payload type：Simple list
+在下面粘贴账号字典：
+admin
+pikachu
+test
+得到picture3
+2、Payload set = 2（对应 password）
+Payload type：Simple list
+粘贴密码字典：
+plaintext
+123456
+000000
+abc123
+得到picture4
+
+步骤四：Start attack 开始爆破
+右上角点 Start attack，弹出爆破窗口
+然后点length排序，有三个包长度与其他的不同，点开那条请求的 Response，可以看到 login success
+得到picture5

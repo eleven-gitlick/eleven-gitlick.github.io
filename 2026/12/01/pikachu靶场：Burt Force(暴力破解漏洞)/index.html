@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  
+  
+  <title>pikachu靶场：Burt Force(暴力破解漏洞) | Hexo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <meta name="description" content="暴力破解模块一共四个题，都是围绕登录表单做文章，环境是本地搭的 Pikachu（http:&#x2F;&#x2F;127.0.0.1:8081&#x2F;pikachu&#x2F;），抓包和爆破都用 Burp Suite 2023.2.2，思路也统一：先抓登录请求，再丢进 Intruder 跑字典，最后看响应长度和内容，判断有没有登录成功。 一、基于表单的暴力破解题目就是最朴素的形式，登录框没有验证码，账号密码直接 POST 上去，没有">
+<meta property="og:type" content="article">
+<meta property="og:title" content="pikachu靶场：Burt Force(暴力破解漏洞)">
+<meta property="og:url" content="http://example.com/2026/12/01/pikachu%E9%9D%B6%E5%9C%BA%EF%BC%9ABurt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/index.html">
+<meta property="og:site_name" content="Hexo">
+<meta property="og:description" content="暴力破解模块一共四个题，都是围绕登录表单做文章，环境是本地搭的 Pikachu（http:&#x2F;&#x2F;127.0.0.1:8081&#x2F;pikachu&#x2F;），抓包和爆破都用 Burp Suite 2023.2.2，思路也统一：先抓登录请求，再丢进 Intruder 跑字典，最后看响应长度和内容，判断有没有登录成功。 一、基于表单的暴力破解题目就是最朴素的形式，登录框没有验证码，账号密码直接 POST 上去，没有">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/question.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture1.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture2.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture3.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture4.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture5.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/question.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/js_code.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture1.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture2.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture3.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture4.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture5.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture6.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/question.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture1.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture2.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture3.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture4.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture5.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture1.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture2.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture3.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture4.jpg">
+<meta property="og:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture5.jpg">
+<meta property="article:published_time" content="2026-12-01T07:43:24.000Z">
+<meta property="article:modified_time" content="2026-12-01T07:43:33.765Z">
+<meta property="article:author" content="John Doe">
+<meta property="article:tag" content="Burp Suite">
+<meta property="article:tag" content="Intruder">
+<meta property="article:tag" content="Pikachu">
+<meta property="article:tag" content="暴力破解">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/question.jpg">
+  
+    <link rel="alternate" href="/atom.xml" title="Hexo" type="application/atom+xml">
+  
+  
+    <link rel="shortcut icon" href="/favicon.png">
+  
+  
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  
+    
+<link rel="stylesheet" href="/fancybox/jquery.fancybox.min.css">
+
+  
+  
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fork-awesome@1.2.0/css/fork-awesome.min.css">
+
+<meta name="generator" content="Hexo 8.1.2"></head>
+
+<body>
+  <div id="container">
+    <div id="wrap">
+      <header id="header">
+  <div id="banner"></div>
+  <div id="header-outer" class="outer">
+    <div id="header-title" class="inner">
+      <h1 id="logo-wrap">
+        <a href="/" id="logo">Hexo</a>
+      </h1>
+      
+    </div>
+    <div id="header-inner" class="inner">
+      <nav id="main-nav">
+        <a id="main-nav-toggle" class="nav-icon"><span class="fa fa-bars"></span></a>
+        
+          <a class="main-nav-link" href="/">Home</a>
+        
+          <a class="main-nav-link" href="/archives">Archives</a>
+        
+      </nav>
+      <nav id="sub-nav">
+        
+        
+          <a class="nav-icon" href="/atom.xml" title="RSS Feed"><span class="fa fa-rss"></span></a>
+        
+        <a class="nav-icon nav-search-btn" title="Search"><span class="fa fa-search"></span></a>
+      </nav>
+      <div id="search-form-wrap">
+        <form action="//google.com/search" method="get" accept-charset="UTF-8" class="search-form"><input type="search" name="q" class="search-form-input" placeholder="Search"><button type="submit" class="search-form-submit">&#xF002;</button><input type="hidden" name="sitesearch" value="http://example.com"></form>
+      </div>
+    </div>
+  </div>
+</header>
+
+      <div class="outer">
+        <section id="main"><article id="post-pikachu靶场：Burt Force(暴力破解漏洞)" class="h-entry article article-type-post" itemprop="blogPost" itemscope itemtype="https://schema.org/BlogPosting">
+  <div class="article-meta">
+    <a href="/2026/12/01/pikachu%E9%9D%B6%E5%9C%BA%EF%BC%9ABurt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/" class="article-date">
+  <time class="dt-published" datetime="2026-12-01T07:43:24.000Z" itemprop="datePublished">2026-12-01</time>
+</a>
+    
+  </div>
+  <div class="article-inner">
+    
+    
+      <header class="article-header">
+        
+  
+    <h1 class="p-name article-title" itemprop="headline name">
+      pikachu靶场：Burt Force(暴力破解漏洞)
+    </h1>
+  
+
+      </header>
+    
+    <div class="e-content article-entry" itemprop="articleBody">
+      
+        <p>暴力破解模块一共四个题，都是围绕登录表单做文章，环境是本地搭的 Pikachu（<code>http://127.0.0.1:8081/pikachu/</code>），抓包和爆破都用 Burp Suite 2023.2.2，思路也统一：先抓登录请求，再丢进 Intruder 跑字典，最后看响应长度和内容，判断有没有登录成功。</p>
+<h2 id="一、基于表单的暴力破解"><a href="#一、基于表单的暴力破解" class="headerlink" title="一、基于表单的暴力破解"></a>一、基于表单的暴力破解</h2><p>题目就是最朴素的形式，登录框没有验证码，账号密码直接 POST 上去，没有任何额外的防护。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/question.jpg" alt="题目提示"></p>
+<p>步骤一：Username 填 admin，Password 填 111111，点 Login，Burp 会拦截到 POST 请求，请求体是 <code>username=admin&amp;password=111111&amp;submit=Login</code>，右键选 Send to Intruder。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture1.jpg" alt="登录页面"></p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture2.jpg" alt="拦截到的 POST 请求"></p>
+<p>步骤二：切到 Intruder → Positions，先点 Clear § 清空自动标记的变量，再分别选中 username 和 password 后面的值，点 Add §，Attack type 改成 Cluster bomb，两个字典交叉配对。</p>
+<p>步骤三：Payloads 里配置两套字典，Payload set 1 对应 username，Payload type 选 Simple list，粘贴账号字典 <code>admin</code>、<code>pikachu</code>、<code>test</code>。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture3.jpg" alt="账号字典"></p>
+<p>Payload set 2 对应 password，同样选 Simple list，粘贴密码字典 <code>plaintext</code>、<code>123456</code>、<code>000000</code>、<code>abc123</code>。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture4.jpg" alt="密码字典"></p>
+<p>步骤四：点 Start attack，弹出爆破窗口，点 Length 排序，有三条包的长度和其他不一样，点开看 Response，能看到 <code>login success</code>。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E5%9F%BA%E4%BA%8E%E8%A1%A8%E5%8D%95%E7%9A%84%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/picture5.jpg" alt="爆破结果"></p>
+<h2 id="二、验证码绕过（on-client）"><a href="#二、验证码绕过（on-client）" class="headerlink" title="二、验证码绕过（on client）"></a>二、验证码绕过（on client）</h2><p>这个题的验证码看着有，其实只是前端 JS 在忙活，页面提示也直说了，让看看前端源码。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/question.jpg" alt="题目提示"></p>
+<p>验证码的生成和校验都写在页面里的 JS 中，<code>validate()</code> 只是把输入框的值和 JS 里生成的 <code>code</code> 比一下，服务端根本没有验证码这一层。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/js_code.jpg" alt="前端 JS 源码"></p>
+<p>步骤一：Username 填 admin，Password 填 111111，验证码填页面上显示的，点 Login，Burp 拦截到 POST 请求，请求体是 <code>username=admin&amp;password=111111&amp;vcode=YGGQ1&amp;submit=Login</code>，右键选 Send to Intruder。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture1.jpg" alt="登录页面"></p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture2.jpg" alt="拦截到的 POST 请求"></p>
+<p>步骤二：Intruder → Positions，先点 Clear § 清空标记，把 <code>&amp;vcode=YGGQ1</code> 整一段直接删掉，再给 username 和 password 的值加 §，Attack type 选 Cluster bomb。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture3.jpg" alt="删掉 vcode 后标记参数"></p>
+<p>步骤三：Payload set 1 粘贴账号字典 <code>admin</code>、<code>pikachu</code>、<code>test</code>，Payload set 2 粘贴密码字典 <code>plaintext</code>、<code>123456</code>、<code>000000</code>、<code>abc123</code>。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture4.jpg" alt="账号字典"></p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture5.jpg" alt="密码字典"></p>
+<p>步骤四：Start attack，按 Length 排序，有三条包长度不同，点开看 Response，能看到 <code>login success</code>。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20client%EF%BC%89/picture6.jpg" alt="爆破结果"></p>
+<h2 id="三、验证码绕过（on-server）"><a href="#三、验证码绕过（on-server）" class="headerlink" title="三、验证码绕过（on server）"></a>三、验证码绕过（on server）</h2><p>这个题的验证码是服务端生成的，问题在于它一直有效，登录失败之后不会刷新，所以拿到一个正确的验证码，就能一直复用。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/question.jpg" alt="题目提示"></p>
+<p>步骤一：Username 填 admin，Password 填 111111，验证码填对应的验证码，点 Login，Burp 拦截到 POST 请求，请求体是 <code>username=admin&amp;password=111111&amp;vcode=bnzfd7&amp;submit=Login</code>，右键选 Send to Intruder。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture1.jpg" alt="登录页面"></p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture2.jpg" alt="拦截到的 POST 请求"></p>
+<p>步骤二：Intruder → Positions，点 Clear § 清空标记，只给 username 和 password 的值加 §，vcode 的值不加标记，固定写死刚才拿到的正确验证码，Attack type 选 Cluster bomb。</p>
+<p>步骤三：Payload set 1 粘贴账号字典 <code>admin</code>、<code>pikachu</code>、<code>test</code>，Payload set 2 粘贴密码字典 <code>plaintext</code>、<code>123456</code>、<code>000000</code>、<code>abc123</code>。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture3.jpg" alt="账号字典"></p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture4.jpg" alt="密码字典"></p>
+<p>步骤四：Start attack，按 Length 排序，有三条包长度不同，点开看 Response，能看到 <code>login success</code>。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/%E9%AA%8C%E8%AF%81%E7%A0%81%E7%BB%95%E8%BF%87%EF%BC%88on%20server%EF%BC%89/picture5.jpg" alt="爆破结果"></p>
+<h2 id="四、token防爆破？"><a href="#四、token防爆破？" class="headerlink" title="四、token防爆破？"></a>四、token防爆破？</h2><p>页面里藏了一个 token，跟着表单一起提交，看上去是用来防爆破的。</p>
+<p>步骤一：Username 填 admin，Password 填 111111，点 Login，Burp 拦截到 POST 请求，请求体是 <code>username=admin&amp;password=111111&amp;token=319856b0e72431a2cf092282174&amp;submit=Login</code>，右键选 Send to Repeater。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture1.jpg" alt="登录页面"></p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture2.jpg" alt="拦截到的 POST 请求"></p>
+<p>步骤二：在 Repeater 里把 admin 改成 pikachu，把 111111 改成 000000，token 保持原样不动，请求体变成 <code>username=pikachu&amp;password=000000&amp;token=319856b0e72431a2cf092282174&amp;submit=Login</code>，然后点左上角的 Send。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture3.jpg" alt="修改用户名和密码"></p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture4.jpg" alt="修改后的请求"></p>
+<p>步骤三：右边的 Response 切到 Render，页面里出现 <code>login success</code>，说明同一个 token 可以重复使用，账号密码改了也不影响，防不住爆破。</p>
+<p><img src="/images/pikachu%E9%9D%B6%E5%9C%BA/Burt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/token%E9%98%B2%E7%88%86%E7%A0%B4%EF%BC%9F/picture5.jpg" alt="登录成功"></p>
+<p>四个题做下来，基本的套路是一样的，能不能破，取决于服务端有没有真正把验证码和 token 做成一请求一校验，光有前端限制、或者只校验一次就放任复用，都挡不住 Intruder。</p>
+
+      
+    </div>
+    <footer class="article-footer">
+      <a data-url="http://example.com/2026/12/01/pikachu%E9%9D%B6%E5%9C%BA%EF%BC%9ABurt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/" data-id="cuidJGrsFHSA5lfcg0BIeEh9H" data-title="pikachu靶场：Burt Force(暴力破解漏洞)" class="article-share-link"><span class="fa fa-share">Share</span></a>
+      
+      
+      
+  <ul class="article-tag-list" itemprop="keywords"><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/Burp-Suite/" rel="tag">Burp Suite</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/Intruder/" rel="tag">Intruder</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/Pikachu/" rel="tag">Pikachu</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/" rel="tag">暴力破解</a></li></ul>
+
+    </footer>
+  </div>
+  
+    
+<nav id="article-nav">
+  
+  
+    <a href="/2026/11/19/%E7%AC%AC%E4%B8%83%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9AMeterpreter%E8%BF%9C%E7%A8%8B%E6%8E%A7%E5%88%B6%E5%92%8C%E8%9A%81%E5%89%91%E8%BF%9E%E6%8E%A5%E4%B8%80%E5%8F%A5%E8%AF%9D%E6%9C%A8%E9%A9%AC/" id="article-nav-older" class="article-nav-link-wrap">
+      <strong class="article-nav-caption">Older</strong>
+      <div class="article-nav-title">第七次作业：Meterpreter 远程控制和蚁剑连接一句话木马</div>
+    </a>
+  
+</nav>
+
+  
+</article>
+
+
+</section>
+        
+          <aside id="sidebar">
+  
+    
+
+  
+    
+  <div class="widget-wrap">
+    <h3 class="widget-title">Tags</h3>
+    <div class="widget">
+      <ul class="tag-list" itemprop="keywords"><li class="tag-list-item"><a class="tag-list-link" href="/tags/Burp-Suite/" rel="tag">Burp Suite</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/CVE-2011-2523/" rel="tag">CVE-2011-2523</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/HTTP/" rel="tag">HTTP</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Intruder/" rel="tag">Intruder</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Meterpreter/" rel="tag">Meterpreter</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Pikachu/" rel="tag">Pikachu</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Python/" rel="tag">Python</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/QQ/" rel="tag">QQ</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/Wireshark/" rel="tag">Wireshark</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/ZoomEye/" rel="tag">ZoomEye</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/curl/" rel="tag">curl</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/msfvenom/" rel="tag">msfvenom</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/vsftpd/" rel="tag">vsftpd</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E4%B8%80%E5%8F%A5%E8%AF%9D%E6%9C%A8%E9%A9%AC/" rel="tag">一句话木马</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E4%BF%A1%E6%81%AF%E6%94%B6%E9%9B%86/" rel="tag">信息收集</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E5%91%BD%E4%BB%A4%E8%A1%8C/" rel="tag">命令行</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E5%AD%90%E5%9F%9F%E5%90%8D%E6%94%B6%E9%9B%86/" rel="tag">子域名收集</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E5%BE%AE%E6%AD%A5%E6%B2%99%E7%AE%B1/" rel="tag">微步沙箱</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%8E%A5%E5%8F%A3%E8%B0%83%E8%AF%95/" rel="tag">接口调试</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/" rel="tag">暴力破解</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" rel="tag">流量分析</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E6%BC%8F%E6%B4%9E%E5%88%86%E6%9E%90/" rel="tag">漏洞分析</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%AD%89%E4%BF%9D2-0/" rel="tag">等保2.0</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%AD%89%E7%BA%A7%E4%BF%9D%E6%8A%A4/" rel="tag">等级保护</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/" rel="tag">网络安全</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E7%BD%91%E7%BB%9C%E7%A9%BA%E9%97%B4%E6%B5%8B%E7%BB%98/" rel="tag">网络空间测绘</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E8%9A%81%E5%89%91/" rel="tag">蚁剑</a></li><li class="tag-list-item"><a class="tag-list-link" href="/tags/%E9%9A%90%E7%A7%81%E4%BF%9D%E6%8A%A4/" rel="tag">隐私保护</a></li></ul>
+    </div>
+  </div>
+
+
+  
+    
+  <div class="widget-wrap">
+    <h3 class="widget-title">Tag Cloud</h3>
+    <div class="widget tagcloud">
+      <a href="/tags/Burp-Suite/" style="font-size: 10px;">Burp Suite</a> <a href="/tags/CVE-2011-2523/" style="font-size: 10px;">CVE-2011-2523</a> <a href="/tags/HTTP/" style="font-size: 15px;">HTTP</a> <a href="/tags/Intruder/" style="font-size: 10px;">Intruder</a> <a href="/tags/Meterpreter/" style="font-size: 10px;">Meterpreter</a> <a href="/tags/Pikachu/" style="font-size: 15px;">Pikachu</a> <a href="/tags/Python/" style="font-size: 10px;">Python</a> <a href="/tags/QQ/" style="font-size: 10px;">QQ</a> <a href="/tags/Wireshark/" style="font-size: 10px;">Wireshark</a> <a href="/tags/ZoomEye/" style="font-size: 10px;">ZoomEye</a> <a href="/tags/curl/" style="font-size: 10px;">curl</a> <a href="/tags/msfvenom/" style="font-size: 10px;">msfvenom</a> <a href="/tags/vsftpd/" style="font-size: 10px;">vsftpd</a> <a href="/tags/%E4%B8%80%E5%8F%A5%E8%AF%9D%E6%9C%A8%E9%A9%AC/" style="font-size: 10px;">一句话木马</a> <a href="/tags/%E4%BF%A1%E6%81%AF%E6%94%B6%E9%9B%86/" style="font-size: 10px;">信息收集</a> <a href="/tags/%E5%91%BD%E4%BB%A4%E8%A1%8C/" style="font-size: 10px;">命令行</a> <a href="/tags/%E5%AD%90%E5%9F%9F%E5%90%8D%E6%94%B6%E9%9B%86/" style="font-size: 10px;">子域名收集</a> <a href="/tags/%E5%BE%AE%E6%AD%A5%E6%B2%99%E7%AE%B1/" style="font-size: 10px;">微步沙箱</a> <a href="/tags/%E6%8E%A5%E5%8F%A3%E8%B0%83%E8%AF%95/" style="font-size: 10px;">接口调试</a> <a href="/tags/%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3/" style="font-size: 10px;">暴力破解</a> <a href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/" style="font-size: 10px;">流量分析</a> <a href="/tags/%E6%BC%8F%E6%B4%9E%E5%88%86%E6%9E%90/" style="font-size: 10px;">漏洞分析</a> <a href="/tags/%E7%AD%89%E4%BF%9D2-0/" style="font-size: 10px;">等保2.0</a> <a href="/tags/%E7%AD%89%E7%BA%A7%E4%BF%9D%E6%8A%A4/" style="font-size: 10px;">等级保护</a> <a href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/" style="font-size: 20px;">网络安全</a> <a href="/tags/%E7%BD%91%E7%BB%9C%E7%A9%BA%E9%97%B4%E6%B5%8B%E7%BB%98/" style="font-size: 10px;">网络空间测绘</a> <a href="/tags/%E8%9A%81%E5%89%91/" style="font-size: 10px;">蚁剑</a> <a href="/tags/%E9%9A%90%E7%A7%81%E4%BF%9D%E6%8A%A4/" style="font-size: 10px;">隐私保护</a>
+    </div>
+  </div>
+
+  
+    
+  <div class="widget-wrap">
+    <h3 class="widget-title">Archives</h3>
+    <div class="widget">
+      <ul class="archive-list"><li class="archive-list-item"><a class="archive-list-link" href="/archives/2026/12/">December 2026</a></li><li class="archive-list-item"><a class="archive-list-link" href="/archives/2026/11/">November 2026</a></li><li class="archive-list-item"><a class="archive-list-link" href="/archives/2026/10/">October 2026</a></li><li class="archive-list-item"><a class="archive-list-link" href="/archives/2026/09/">September 2026</a></li></ul>
+    </div>
+  </div>
+
+
+  
+    
+  <div class="widget-wrap">
+    <h3 class="widget-title">Recent Posts</h3>
+    <div class="widget">
+      <ul>
+        
+          <li>
+            <a href="/2026/12/01/pikachu%E9%9D%B6%E5%9C%BA%EF%BC%9ABurt%20Force(%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E6%BC%8F%E6%B4%9E)/">pikachu靶场：Burt Force(暴力破解漏洞)</a>
+          </li>
+        
+          <li>
+            <a href="/2026/11/19/%E7%AC%AC%E4%B8%83%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9AMeterpreter%E8%BF%9C%E7%A8%8B%E6%8E%A7%E5%88%B6%E5%92%8C%E8%9A%81%E5%89%91%E8%BF%9E%E6%8E%A5%E4%B8%80%E5%8F%A5%E8%AF%9D%E6%9C%A8%E9%A9%AC/">第七次作业：Meterpreter 远程控制和蚁剑连接一句话木马</a>
+          </li>
+        
+          <li>
+            <a href="/2026/11/10/%E7%AC%AC%E4%BA%94%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E7%AC%91%E8%84%B8%E6%BC%8F%E6%B4%9E%E5%92%8C%E6%90%AD%E5%BB%BA%E7%9A%AE%E5%8D%A1%E4%B8%98%E9%9D%B6%E5%9C%BA/">第五次作业：笑脸漏洞和搭建皮卡丘靶场</a>
+          </li>
+        
+          <li>
+            <a href="/2026/11/09/%E7%AC%AC%E5%9B%9B%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9ACurl%E7%9A%84%E4%BD%BF%E7%94%A8/">第四次作业：Curl的使用</a>
+          </li>
+        
+          <li>
+            <a href="/2026/11/02/%E7%AC%AC%E4%B8%89%E6%AC%A1%E4%BD%9C%E4%B8%9A%EF%BC%9A%E5%85%B3%E4%BA%8EZoomEye/">第三次作业：关于ZoomEye</a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+
+  
+</aside>
+        
+      </div>
+      <footer id="footer">
+  
+  <div class="outer">
+    <div id="footer-info" class="inner">
+      
+      &copy; 2026 John Doe<br>
+      Powered by <a href="https://hexo.io/" target="_blank">Hexo</a>
+    </div>
+  </div>
+</footer>
+
+    </div>
+    <nav id="mobile-nav">
+  
+    <a href="/" class="mobile-nav-link">Home</a>
+  
+    <a href="/archives" class="mobile-nav-link">Archives</a>
+  
+</nav>
+    
+
+
+<script src="/js/jquery-3.6.4.min.js"></script>
+
+
+
+  
+<script src="/fancybox/jquery.fancybox.min.js"></script>
+
+
+
+
+<script src="/js/script.js"></script>
+
+
+
+
+
+  </div>
+</body>
+</html>
